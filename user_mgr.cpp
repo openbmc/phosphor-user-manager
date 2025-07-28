@@ -44,12 +44,17 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <numeric>
 #include <regex>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+#include <unordered_map>
+#endif
 #include <vector>
 namespace phosphor
 {
@@ -132,6 +137,22 @@ constexpr std::array<const char*, 4> allowedGroupPrefix = {
     "openbmc_orfr_", // OpenBMC Redfish OEM Role
     "openbmc_orfp_", // OpenBMC Redfish OEM Privileges
 };
+
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+const std::unordered_map<std::string, CredentialBootstrapping::Role>
+    roleIdFromPrivilege = {
+        {"priv-admin", CredentialBootstrapping::Role::Administrator},
+        {"priv-operator", CredentialBootstrapping::Role::Operator},
+        {"priv-user", CredentialBootstrapping::Role::ReadOnly},
+};
+
+const std::unordered_map<CredentialBootstrapping::Role, std::string>
+    privilegeFromRoleId = {
+        {CredentialBootstrapping::Role::Administrator, "priv-admin"},
+        {CredentialBootstrapping::Role::Operator, "priv-operator"},
+        {CredentialBootstrapping::Role::ReadOnly, "priv-user"},
+};
+#endif
 
 // Valid user name regexes for regular and users in the ipmi group
 static constexpr const char* validUserNameRegex = "^[a-zA-Z_][a-zA-Z_0-9.]*$";
@@ -971,9 +992,29 @@ int UserMgr::getPamModuleConfValue(const std::string& confFile,
 
 int UserMgr::setPamModuleConfValue(const std::string& confFile,
                                    const std::string& argName,
-                                   const std::string& argValue)
+                                   const std::string& argValue, bool createNew)
+{
+    return setPamModuleConfValues(confFile, {{argName, argValue}}, createNew);
+}
+
+int UserMgr::setPamModuleConfValues(
+    const std::string& confFile, const std::map<std::string, std::string>& args,
+    bool createNew)
 {
     std::string tmpConfFile = confFile + "_tmp";
+    if (createNew)
+    {
+        // noreplace creates the file only if it does not exist, so an
+        // existing file is never truncated.
+        std::ofstream newConfFile(confFile,
+                                  std::ios::out | std::ios::noreplace);
+        if (!newConfFile.is_open() && !std::filesystem::exists(confFile))
+        {
+            lg2::error("Failed to create configuration file {FILENAME}",
+                       "FILENAME", confFile);
+            return failure;
+        }
+    }
     std::ifstream fileToRead(confFile, std::ios::in);
     std::ofstream fileToWrite(tmpConfFile, std::ios::out);
     if (!fileToRead.is_open() || !fileToWrite.is_open())
@@ -989,36 +1030,44 @@ int UserMgr::setPamModuleConfValue(const std::string& confFile,
         return failure;
     }
     std::string line;
-    bool found = false;
+    std::set<std::string> found;
     while (getline(fileToRead, line))
     {
-        std::string_view parseLine{line};
-        const size_t commentPos = line.find('#');
-        if (commentPos != std::string::npos)
+        // skip comments section starting with #
+        if (line.starts_with('#'))
         {
-            // skip comments section starting with #
-            if (commentPos == 0)
-            {
-                fileToWrite << line << "\n";
-                continue;
-            }
-            // Ignore comments after meaningful content.
-            parseLine = parseLine.substr(0, commentPos);
-        }
-
-        auto valueRange = findPamArgValueRange(parseLine, argName);
-        if (valueRange.has_value())
-        {
-            fileToWrite << line.substr(0, valueRange->first) << argValue
-                        << line.substr(valueRange->second) << "\n";
-            found = true;
+            fileToWrite << line << "\n";
             continue;
+        }
+        for (const auto& [argName, argValue] : args)
+        {
+            // Ignore comments after meaningful content.
+            std::string_view parseLine{line};
+            parseLine = parseLine.substr(0, parseLine.find('#'));
+            auto valueRange = findPamArgValueRange(parseLine, argName);
+            if (valueRange.has_value())
+            {
+                line.replace(valueRange->first,
+                             valueRange->second - valueRange->first, argValue);
+                found.insert(argName);
+            }
         }
         fileToWrite << line << "\n";
     }
+    if (createNew)
+    {
+        for (const auto& [argName, argValue] : args)
+        {
+            if (!found.contains(argName))
+            {
+                fileToWrite << argName << '=' << argValue << "\n";
+                found.insert(argName);
+            }
+        }
+    }
     fileToWrite.close();
     fileToRead.close();
-    if (found)
+    if (found.size() == args.size())
     {
         if (std::rename(tmpConfFile.c_str(), confFile.c_str()) == 0)
         {
@@ -1701,6 +1750,74 @@ void UserMgr::initializeAccountPolicy()
     }
 }
 
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+void UserMgr::initializeCredentialBootstraping()
+{
+    std::string valueStr;
+    bool enabledAfterReset = false;
+    bool enabled = false;
+    auto role = CredentialBootstrapping::Role::Administrator;
+    enabledAfterReset = true;
+    enabled = true;
+    // Values to save, written to the file at once.
+    std::map<std::string, std::string> updates;
+
+    if (getPamModuleConfValue(userManagerConf, enableAfterResetProperty,
+                              valueStr) == success)
+    {
+        enabledAfterReset = valueStr == "true";
+    }
+    else
+    {
+        updates[enableAfterResetProperty] =
+            enabledAfterReset ? "true" : "false";
+    }
+
+    if (getPamModuleConfValue(userManagerConf,
+                              credentialBootstrappingEnabledProperty,
+                              valueStr) == success)
+    {
+        enabled = valueStr == "true";
+    }
+    else
+    {
+        updates[credentialBootstrappingEnabledProperty] =
+            enabled ? "true" : "false";
+    }
+
+    // DSP0270: credential bootstrapping is enabled again after a reset of
+    // the service when EnableAfterReset is true.
+    if (enabledAfterReset && !enabled)
+    {
+        enabled = true;
+        updates[credentialBootstrappingEnabledProperty] = "true";
+    }
+
+    if (getPamModuleConfValue(userManagerConf,
+                              credentialBootstrappingRoleProperty, valueStr) ==
+            success &&
+        roleIdFromPrivilege.contains(valueStr))
+    {
+        role = roleIdFromPrivilege.at(valueStr);
+    }
+    else
+    {
+        updates[credentialBootstrappingRoleProperty] =
+            privilegeFromRoleId.at(role);
+    }
+
+    if (!updates.empty() &&
+        setPamModuleConfValues(userManagerConf, updates, true) != success)
+    {
+        lg2::error("Failed to persist credential bootstrapping properties");
+    }
+
+    CredentialBootstrapping::enableAfterReset(enabledAfterReset);
+    CredentialBootstrapping::credentialBootstrappingEnabled(enabled);
+    CredentialBootstrapping::credentialBootstrappingRole(role);
+}
+#endif
+
 void UserMgr::initUserObjects()
 {
     // All user management lock has to be based on /etc/shadow
@@ -1804,6 +1921,9 @@ UserMgr::UserMgr(sdbusplus::bus_t& bus, const char* path) :
     UserMgrIface::allGroups(groupsMgr);
     initializeAccountPolicy();
     loginDefsPassMaxDays = readLoginDefsPassMaxDays();
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+    initializeCredentialBootstraping();
+#endif
     load();
     initUserObjects();
     // emit the signal
@@ -1896,6 +2016,57 @@ bool UserMgr::secretKeyRequired(std::string userName)
     }
     return false;
 }
+
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+bool UserMgr::enableAfterReset(bool value)
+{
+    if (setPamModuleConfValue(userManagerConf, enableAfterResetProperty,
+                              value ? "true" : "false", true) != success)
+    {
+        lg2::error("Failed to persist {PROPERTY}", "PROPERTY",
+                   enableAfterResetProperty);
+        return CredentialBootstrapping::enableAfterReset();
+    }
+
+    return CredentialBootstrapping::enableAfterReset(value);
+}
+
+bool UserMgr::credentialBootstrappingEnabled(bool value)
+{
+    if (setPamModuleConfValue(userManagerConf,
+                              credentialBootstrappingEnabledProperty,
+                              value ? "true" : "false", true) != success)
+    {
+        lg2::error("Failed to persist {PROPERTY}", "PROPERTY",
+                   credentialBootstrappingEnabledProperty);
+        return CredentialBootstrapping::credentialBootstrappingEnabled();
+    }
+
+    return CredentialBootstrapping::credentialBootstrappingEnabled(value);
+}
+
+CredentialBootstrapping::Role UserMgr::credentialBootstrappingRole(
+    CredentialBootstrapping::Role value)
+{
+    if (!privilegeFromRoleId.contains(value))
+    {
+        lg2::error("Invalid setting for {PROPERTY}", "PROPERTY",
+                   credentialBootstrappingRoleProperty);
+        return CredentialBootstrapping::credentialBootstrappingRole();
+    }
+
+    if (setPamModuleConfValue(userManagerConf,
+                              credentialBootstrappingRoleProperty,
+                              privilegeFromRoleId.at(value), true) != success)
+    {
+        lg2::error("Failed to persist {PROPERTY}", "PROPERTY",
+                   credentialBootstrappingRoleProperty);
+        return CredentialBootstrapping::credentialBootstrappingRole();
+    }
+
+    return CredentialBootstrapping::credentialBootstrappingRole(value);
+}
+#endif
 
 void UserMgr::executeUserPasswordExpiration(const char* userName,
                                             const long int passwordLastChange,

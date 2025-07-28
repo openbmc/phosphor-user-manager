@@ -894,6 +894,64 @@ unlock_time=3
     EXPECT_EQ(rootUnlockTime, "111");
 }
 
+TEST_F(UserMgrInTest, SetPamModuleConfValuesUpdatesAndAddsInOneWrite)
+{
+    static constexpr auto rawConfig = R"(# comment
+deny=2
+unlock_time=3 # trailing comment)";
+
+    EXPECT_NO_THROW(dumpStringToFile(rawConfig, tempFaillockConfigFile));
+
+    // Without createNew, a missing argument fails and nothing is written.
+    EXPECT_EQ(setPamModuleConfValues(tempFaillockConfigFile,
+                                     {{"deny", "5"}, {"missing", "1"}}),
+              -1);
+    std::string value;
+    EXPECT_EQ(getPamModuleConfValue(tempFaillockConfigFile, "deny", value), 0);
+    EXPECT_EQ(value, "2");
+
+    // With createNew, existing arguments are updated and missing ones added.
+    EXPECT_EQ(setPamModuleConfValues(
+                  tempFaillockConfigFile,
+                  {{"deny", "5"}, {"unlock_time", "9"}, {"missing", "1"}},
+                  true),
+              0);
+    EXPECT_EQ(getPamModuleConfValue(tempFaillockConfigFile, "deny", value), 0);
+    EXPECT_EQ(value, "5");
+    EXPECT_EQ(
+        getPamModuleConfValue(tempFaillockConfigFile, "unlock_time", value), 0);
+    EXPECT_EQ(value, "9");
+    EXPECT_EQ(getPamModuleConfValue(tempFaillockConfigFile, "missing", value),
+              0);
+    EXPECT_EQ(value, "1");
+
+    std::ifstream file(tempFaillockConfigFile);
+    std::string content((std::istreambuf_iterator<char>(file)),
+                        std::istreambuf_iterator<char>());
+    EXPECT_EQ(content, "# comment\ndeny=5\nunlock_time=9 # trailing comment\n"
+                       "missing=1\n");
+}
+
+TEST_F(UserMgrInTest, SetPamModuleConfValuesCreatesMissingFile)
+{
+    std::string confFile = tempFaillockConfigFile + "_new";
+    std::filesystem::remove(confFile);
+
+    // Without createNew, a missing file is not created.
+    EXPECT_EQ(setPamModuleConfValues(confFile, {{"deny", "5"}}), -1);
+    EXPECT_FALSE(std::filesystem::exists(confFile));
+
+    // With createNew, the file is created with all values.
+    EXPECT_EQ(setPamModuleConfValues(
+                  confFile, {{"deny", "5"}, {"unlock_time", "9"}}, true),
+              0);
+    std::ifstream file(confFile);
+    std::string content((std::istreambuf_iterator<char>(file)),
+                        std::istreambuf_iterator<char>());
+    EXPECT_EQ(content, "deny=5\nunlock_time=9\n");
+    std::filesystem::remove(confFile);
+}
+
 TEST_F(UserMgrInTest, SetPamModuleConfValueTempFileOnSuccess)
 {
     EXPECT_EQ(setPamModuleConfValue(tempPWQualityConfigFile, "minlen", "16"),
