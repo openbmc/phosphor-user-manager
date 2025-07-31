@@ -37,6 +37,8 @@ using TOTPAuthenticatorIface = base::User::server::TOTPAuthenticator;
 using DeleteIface = base::Object::server::Delete;
 using Interfaces = sdbusplus::server::object_t<UsersIface, DeleteIface,
                                                TOTPAuthenticatorIface>;
+using UserType =
+    sdbusplus::common::xyz::openbmc_project::user::Manager::UserType;
 using MultiFactorAuthType = sdbusplus::common::xyz::openbmc_project::user::
     MultiFactorAuthConfiguration::Type;
 using MultiFactorAuthConfiguration =
@@ -68,10 +70,12 @@ class Users : public Interfaces
      *  @param[in] enabled - user enabled state
      *  @param[in] passwordExpiration - user password expiration Epoch time
      *  @param[in] parent - user manager - parent object
+     *  @param[in] userType - type of the user
      */
     Users(sdbusplus::bus_t& bus, const char* path,
           std::vector<std::string> groups, std::string priv, bool enabled,
-          std::optional<uint64_t> passwordExpiration, UserMgr& parent);
+          std::optional<uint64_t> passwordExpiration, UserMgr& parent,
+          UserType userType = UserType::Internal);
 
     /** @brief delete user method.
      *  This method deletes the user as requested

@@ -30,6 +30,7 @@ using ::testing::Throw;
 using InternalFailure =
     sdbusplus::xyz::openbmc_project::Common::Error::InternalFailure;
 using NotAllowed = sdbusplus::xyz::openbmc_project::Common::Error::NotAllowed;
+using sdbusplus::common::xyz::openbmc_project::user::convertForMessage;
 using UserNameDoesNotExist =
     sdbusplus::xyz::openbmc_project::User::Common::Error::UserNameDoesNotExist;
 
@@ -2101,6 +2102,116 @@ TEST_F(UserMgrInTest, CreateUser2Rename)
 
     EXPECT_NO_THROW(UserMgr::deleteUser(newUserName));
 }
+
+TEST_F(UserMgrInTest, CreateUser2InternalUserType)
+{
+    const std::string userName = getNextUserName();
+    const bool enabled = true;
+    setGroupsMgr({"redfish", "ssh", "hostconsole", "ipmi"});
+
+    EXPECT_CALL(*this, getIpmiUsersCount).WillOnce(testing::Return(0));
+    EXPECT_CALL(*this, executeUserAdd(testing::StrEq(userName),
+                                      testing::StrEq("redfish,priv-user"),
+                                      false, enabled))
+        .Times(1);
+    setUpGetUserInfo(userName, enabled);
+    setUpDeleteUser(userName);
+
+    UserCreateMap props;
+    props[UserProperty::GroupNames] = std::vector<std::string>{"redfish"};
+    props[UserProperty::Privilege] = "priv-user";
+    props[UserProperty::Enabled] = enabled;
+    props[UserProperty::UserType] = convertForMessage(UserType::Internal);
+
+    EXPECT_NO_THROW(UserMgr::createUser2(userName, props));
+
+    UserInfoMap userInfo = getUserInfo(userName);
+    EXPECT_EQ(std::get<std::string>(userInfo["UserType"]),
+              convertForMessage(UserType::Internal));
+
+    EXPECT_NO_THROW(UserMgr::deleteUser(userName));
+}
+
+TEST_F(UserMgrInTest, CreateUser2RemoteUserTypeThrowsInvalidArgument)
+{
+    setGroupsMgr({"redfish", "ssh", "hostconsole", "ipmi"});
+    EXPECT_CALL(*this, executeUserAdd).Times(0);
+
+    for (const auto type : {UserType::LDAP, UserType::AD})
+    {
+        UserCreateMap props;
+        props[UserProperty::GroupNames] = std::vector<std::string>{"redfish"};
+        props[UserProperty::Privilege] = "priv-user";
+        props[UserProperty::Enabled] = true;
+        props[UserProperty::UserType] = convertForMessage(type);
+
+        EXPECT_THROW(
+            UserMgr::createUser2(getNextUserName(), props),
+            sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
+    }
+}
+
+TEST_F(UserMgrInTest, CreateUser2UnknownUserTypeThrowsInvalidArgument)
+{
+    setGroupsMgr({"redfish", "ssh", "hostconsole", "ipmi"});
+    EXPECT_CALL(*this, executeUserAdd).Times(0);
+
+    UserCreateMap props;
+    props[UserProperty::GroupNames] = std::vector<std::string>{"redfish"};
+    props[UserProperty::Privilege] = "priv-user";
+    props[UserProperty::Enabled] = true;
+    props[UserProperty::UserType] = "Unknown";
+
+    EXPECT_THROW(
+        UserMgr::createUser2(getNextUserName(), props),
+        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
+}
+
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+TEST_F(UserMgrInTest, CreateUser2BootstrapUserType)
+{
+    const std::string userName = getNextUserName();
+    const std::string newUserName = getNextUserName();
+    const bool enabled = true;
+    setGroupsMgr({"redfish", "ssh", "hostconsole", "ipmi"});
+
+    EXPECT_CALL(*this, getIpmiUsersCount).WillOnce(testing::Return(0));
+    EXPECT_CALL(*this,
+                executeUserAdd(testing::StrEq(userName),
+                               testing::StrEq("redfish,priv-admin,bootstrap"),
+                               false, enabled))
+        .Times(1);
+    EXPECT_CALL(*this, executeUserRename(testing::StrEq(userName),
+                                         testing::StrEq(newUserName)))
+        .Times(1);
+    EXPECT_CALL(*this, isUserEnabled(_))
+        .WillRepeatedly(testing::Return(enabled));
+    setUpDeleteUser(newUserName);
+
+    UserCreateMap props;
+    props[UserProperty::GroupNames] = std::vector<std::string>{"redfish"};
+    props[UserProperty::Privilege] = "priv-admin";
+    props[UserProperty::Enabled] = enabled;
+    props[UserProperty::UserType] = convertForMessage(UserType::Bootstrap);
+
+    EXPECT_NO_THROW(UserMgr::createUser2(userName, props));
+
+    UserInfoMap userInfo = getUserInfo(userName);
+    EXPECT_EQ(std::get<std::string>(userInfo["UserType"]),
+              convertForMessage(UserType::Bootstrap));
+    // The bootstrap group is not one of the user visible groups.
+    EXPECT_THAT(std::get<GroupList>(userInfo["UserGroups"]),
+                testing::ElementsAre("redfish"));
+
+    // The user type is kept on rename.
+    EXPECT_NO_THROW(UserMgr::renameUser(userName, newUserName));
+    userInfo = getUserInfo(newUserName);
+    EXPECT_EQ(std::get<std::string>(userInfo["UserType"]),
+              convertForMessage(UserType::Bootstrap));
+
+    EXPECT_NO_THROW(UserMgr::deleteUser(newUserName));
+}
+#endif
 
 TEST_F(UserMgrInTest, CreateUser2PasswordExpirationFail)
 {

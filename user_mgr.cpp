@@ -590,6 +590,31 @@ void UserMgr::createUserImpl(const std::string& userName, UserCreateMap props)
         passwordExpiration =
             std::get<uint64_t>(props[UserProperty::PasswordExpiration]);
 
+    auto userType = UserType::Internal;
+    if (props.contains(UserProperty::UserType))
+    {
+        const auto* typeStr =
+            std::get_if<std::string>(&props[UserProperty::UserType]);
+        auto type = typeStr != nullptr
+                        ? UserMgrIface::convertStringToUserType(*typeStr)
+                        : std::nullopt;
+        // Remote (LDAP/AD) users are not created by phosphor-user-manager.
+        if (!type || (*type != UserType::Internal
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+                      && *type != UserType::Bootstrap
+#endif
+                      ))
+        {
+            lg2::error("Invalid UserType for user '{USERNAME}'", "USERNAME",
+                       userName);
+            elog<InvalidArgument>(
+                Argument::ARGUMENT_NAME("UserType"),
+                Argument::ARGUMENT_VALUE(
+                    typeStr != nullptr ? typeStr->c_str() : ""));
+        }
+        userType = *type;
+    }
+
     throwForInvalidPrivilege(priv);
     throwForInvalidGroups(groupNames);
     // All user management lock has to be based on /etc/shadow
@@ -611,6 +636,18 @@ void UserMgr::createUserImpl(const std::string& userName, UserCreateMap props)
         }
         groups += priv;
     }
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+    // Bootstrap accounts are kept in the bootstrap group, so they can be
+    // found and removed when the service restarts.
+    if (userType == UserType::Bootstrap)
+    {
+        if (groups.size() != 0)
+        {
+            groups += ",";
+        }
+        groups += bootStrapGroup;
+    }
+#endif
     try
     {
         executeUserAdd(userName.c_str(), groups.c_str(), sshRequested,
@@ -638,9 +675,10 @@ void UserMgr::createUserImpl(const std::string& userName, UserCreateMap props)
     tempObjPath /= userName;
     std::string userObj(tempObjPath);
     std::sort(groupNames.begin(), groupNames.end());
-    usersList.emplace(userName, std::make_unique<phosphor::user::Users>(
-                                    bus, userObj.c_str(), groupNames, priv,
-                                    isEnabled, passwordExpiration, *this));
+    usersList.emplace(userName,
+                      std::make_unique<phosphor::user::Users>(
+                          bus, userObj.c_str(), groupNames, priv, isEnabled,
+                          passwordExpiration, *this, userType));
     serializer.store();
     lg2::info("User '{USERNAME}' created successfully", "USERNAME", userName);
 }
@@ -802,6 +840,8 @@ void UserMgr::renameUser(std::string userName, std::string newUserName)
     std::vector<std::string> groupNames = user.get()->userGroups();
     bool isEnabled = user.get()->userEnabled();
     uint64_t passwordExpiration = user.get()->passwordExpiration();
+    // usermod -l keeps the group membership, so the user type is kept.
+    UserType userType = user.get()->userType();
     sdbusplus::object_path tempObjPath(usersObjPath);
     tempObjPath /= newUserName;
     std::string newUserObj(tempObjPath);
@@ -813,7 +853,7 @@ void UserMgr::renameUser(std::string userName, std::string newUserName)
     usersList.emplace(newUserName,
                       std::make_unique<phosphor::user::Users>(
                           bus, newUserObj.c_str(), groupNames, priv, isEnabled,
-                          passwordExpiration, *this));
+                          passwordExpiration, *this, userType));
 
     if (err)
     {
@@ -859,6 +899,17 @@ void UserMgr::updateGroupsAndPriv(const std::string& userName,
         }
         groups += priv;
     }
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+    // usermod -G replaces all groups, so keep the bootstrap group.
+    if (usersList[userName]->userType() == UserType::Bootstrap)
+    {
+        if (groups.size() != 0)
+        {
+            groups += ",";
+        }
+        groups += bootStrapGroup;
+    }
+#endif
     try
     {
         executeUserModify(userName.c_str(), groups.c_str(), sshRequested);
@@ -1496,7 +1547,12 @@ bool UserMgr::isGroupMember(const std::string& userName, gid_t primaryGid,
 
 void UserMgr::ensurePredefinedGroupsExist()
 {
-    for (const char* group : predefinedGroups)
+    std::vector<const char*> groups(predefinedGroups.begin(),
+                                    predefinedGroups.end());
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+    groups.emplace_back(bootStrapGroup);
+#endif
+    for (const char* group : groups)
     {
         int status = 0;
         if (getSystemGroup(group, &status) != nullptr)
@@ -1541,8 +1597,6 @@ void UserMgr::executeGroupDeletion(const char* groupName)
 
 UserInfoMap UserMgr::getUserInfo(std::string userName)
 {
-    using UserType =
-        sdbusplus::common::xyz::openbmc_project::user::Manager::UserType;
     using sdbusplus::common::xyz::openbmc_project::user::convertForMessage;
     UserInfoMap userInfo;
     // Check whether the given user is local user or not.
@@ -1561,7 +1615,7 @@ UserInfoMap UserMgr::getUserInfo(std::string userName)
         userInfo.emplace("PasswordExpiration",
                          user.get()->passwordExpiration());
         userInfo.emplace("RemoteUser", false);
-        userInfo.emplace("UserType", convertForMessage(UserType::Internal));
+        userInfo.emplace("UserType", convertForMessage(user->userType()));
     }
     else
     {
@@ -1883,6 +1937,17 @@ void UserMgr::initUserObjects()
                                         userPriv, isUserEnabled(user),
                                         getPasswordExpiration(user), *this));
         }
+
+#ifdef ENABLE_BOOTSTRAP_ACCOUNTS
+        // DSP0270: bootstrap accounts do not survive a service reset.
+        for (const std::string& name : getUsersInGroup(bootStrapGroup))
+        {
+            if (usersList.contains(name))
+            {
+                deleteUser(name);
+            }
+        }
+#endif
     }
 }
 
@@ -1909,7 +1974,6 @@ UserMgr::UserMgr(sdbusplus::bus_t& bus, const char* path) :
     pwQualityConfigFile(defaultPWQualityConfigFile),
     loginDefsFile(defaultLoginDefsFile),
     loginDefsPassMaxDays(passMaxDaysFallback)
-
 {
     UserMgrIface::allPrivileges(privMgr);
     // Make sure every predefined group actually exists on the system before
