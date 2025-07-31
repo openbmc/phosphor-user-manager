@@ -73,6 +73,9 @@ struct SystemGroupInfo
 
 #ifdef ENABLE_BOOTSTRAP_ACCOUNTS
 inline constexpr const char* userManagerConf = "/var/lib/phosphor-user-manager";
+// Bootstrap accounts (DSP0270) are members of this group. It is not exposed
+// in AllGroups and cannot be set through UserGroups.
+inline constexpr const char* bootStrapGroup = "bootstrap";
 inline constexpr const char* enableAfterResetProperty = "EnableAfterReset";
 inline constexpr const char* credentialBootstrappingEnabledProperty =
     "CredentialBootstrappingEnabled";
