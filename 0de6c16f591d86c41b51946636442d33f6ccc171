@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "c2cc98ed_f5e65cdf",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-11-19T07:00:58Z",
+      "side": 1,
+      "message": "@ratankgupta31@gmail.com @raviteja28031990@gmail.com\n\nI\u0027ve been reviewing phosphor-user-manager changes since Sept 2025 and was added as a designated reviewer in July 2026.I\u0027m reviewing all incoming changes here.\n\nKindly share your thoughts.",
+      "revId": "0de6c16f591d86c41b51946636442d33f6ccc171",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
