@@ -809,6 +809,7 @@ void UserMgr::renameUser(std::string userName, std::string newUserName)
     std::vector<std::string> groupNames = user.get()->userGroups();
     bool isEnabled = user.get()->userEnabled();
     uint64_t passwordExpiration = user.get()->passwordExpiration();
+    bool bootStrapAccount = user.get()->bootStrapAccount();
     sdbusplus::object_path tempObjPath(usersObjPath);
     tempObjPath /= newUserName;
     std::string newUserObj(tempObjPath);
@@ -821,6 +822,19 @@ void UserMgr::renameUser(std::string userName, std::string newUserName)
                       std::make_unique<phosphor::user::Users>(
                           bus, newUserObj.c_str(), groupNames, priv, isEnabled,
                           passwordExpiration, *this));
+
+    // A bootstrap account stays a bootstrap account after a rename. Its
+    // entry in the state file is keyed by user name, so move it as well.
+    if (bootStrapAccount)
+    {
+        removeConfKey(bootStrapStateFile, userName);
+        if (!usersList[newUserName]->bootStrapAccount(true))
+        {
+            lg2::error(
+                "Failed to keep BootStrapAccount for renamed user {USERNAME}",
+                "USERNAME", newUserName);
+        }
+    }
 
     if (err)
     {
