@@ -3,6 +3,29 @@
     {
       "unresolved": true,
       "key": {
+        "uuid": "34ddd1e6_94c65baf",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 2
+      },
+      "lineNbr": 7,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-11-26T03:13:54Z",
+      "side": 1,
+      "message": "```suggestion\nphosphor-ldap: Add optional AD nested group support.\n```",
+      "range": {
+        "startLine": 7,
+        "startChar": 0,
+        "endLine": 7,
+        "endChar": 30
+      },
+      "revId": "da103f186350fc1e32d7cbc443da0cc3846b7410",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
         "uuid": "68f0a488_f44e6712",
         "filename": "/PATCHSET_LEVEL",
         "patchSetId": 2
@@ -50,6 +73,46 @@
       "side": 1,
       "message": "thanks for the review",
       "parentUuid": "207eefe7_e9b9eba0",
+      "revId": "da103f186350fc1e32d7cbc443da0cc3846b7410",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "3d26c035_9624e53a",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-11-26T03:13:54Z",
+      "side": 1,
+      "message": "Could we add a test for this?",
+      "revId": "da103f186350fc1e32d7cbc443da0cc3846b7410",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "fcfd3803_d5c8d420",
+        "filename": "phosphor-ldap-config/ldap_config.cpp",
+        "patchSetId": 2
+      },
+      "lineNbr": 337,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-11-26T03:13:54Z",
+      "side": 1,
+      "message": "This needs nss-pam-ldapd ≥ 0.9.0, A short entry in docs/README.md would help.",
+      "range": {
+        "startLine": 337,
+        "startChar": 21,
+        "endLine": 337,
+        "endChar": 42
+      },
       "revId": "da103f186350fc1e32d7cbc443da0cc3846b7410",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
