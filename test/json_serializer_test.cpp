@@ -123,3 +123,99 @@ TEST_F(JsonSerializerTest, LoadGarbledJsonFile)
     EXPECT_FALSE(s.load());
     EXPECT_FALSE(std::filesystem::exists(test_file));
 }
+
+TEST_F(JsonSerializerTest, LoadValidJsonNonObjectFile)
+{
+    // Valid JSON but not an object: must not throw (used to be type_error),
+    // must be treated as corrupt.
+    for (const auto& content : {"\"just a string\"", "42", "[1, 2]", "null"})
+    {
+        std::ofstream ofs(test_file, std::ios::trunc);
+        ofs << content;
+        ofs.close();
+
+        JsonSerializer s(test_file);
+        EXPECT_NO_THROW(EXPECT_FALSE(s.load()));
+        EXPECT_FALSE(std::filesystem::exists(test_file));
+        // deserialize on the reset (empty object) state must not throw
+        std::optional<std::string> value;
+        EXPECT_NO_THROW(s.deserialize("authtype", value));
+        EXPECT_FALSE(value.has_value());
+    }
+}
+
+TEST_F(JsonSerializerTest, DeserializeWrongValueType)
+{
+    // Valid object, but value type does not match: get<string> on an
+    // integer used to throw type_error.
+    std::ofstream ofs(test_file, std::ios::trunc);
+    ofs << R"({"authtype": 123})";
+    ofs.close();
+
+    JsonSerializer s(test_file);
+    EXPECT_TRUE(s.load());
+    std::optional<std::string> value;
+    EXPECT_NO_THROW(s.deserialize("authtype", value));
+    EXPECT_FALSE(value.has_value());
+}
+
+TEST_F(JsonSerializerTest, GetLeafNodeOnNonObject)
+{
+    JsonSerializer s(test_file, nlohmann::json::array({1, 2, 3}));
+    EXPECT_NO_THROW({
+        auto leaf = s.getLeafNode("authtype");
+        EXPECT_FALSE(leaf.has_value());
+    });
+    EXPECT_NO_THROW(s.erase("authtype"));
+}
+
+TEST_F(JsonSerializerTest, LoadUserBypassedProtocolNull)
+{
+    // Real-world crash: file holding a per-user entry whose value is null,
+    // as written for {"user_foo": {"bypassedprotocol": null}}.
+    // JSON null is a valid "absent" value for optional outputs (mirroring
+    // Users::load()), so it must parse to nullopt without throwing
+    // (nlohmann type_error) and without discarding the file.
+    std::ofstream ofs(test_file, std::ios::trunc);
+    ofs << R"({"user_foo": {"bypassedprotocol": null}})";
+    ofs.close();
+
+    JsonSerializer s(test_file);
+    EXPECT_TRUE(s.load());
+    EXPECT_TRUE(std::filesystem::exists(test_file));
+    std::optional<std::string> protocol;
+    EXPECT_NO_THROW(
+        s.deserialize("user_foo/bypassedprotocol", protocol));
+    EXPECT_FALSE(protocol.has_value());
+
+    // A null leaf clears a previously-set optional...
+    protocol = "None";
+    EXPECT_NO_THROW(
+        s.deserialize("user_foo/bypassedprotocol", protocol));
+    EXPECT_FALSE(protocol.has_value());
+
+    // ...but leaves a non-optional output untouched.
+    std::string plain = "keepme";
+    EXPECT_NO_THROW(
+        s.deserialize("user_foo/bypassedprotocol", plain));
+    EXPECT_EQ(plain, "keepme");
+}
+
+TEST_F(JsonSerializerTest, LoadBareKeyValueWithoutBraces)
+{
+    // Same entry but missing the outer object braces, i.e. the file
+    // literally contains: "user_foo": { "bypassedprotocol": null }
+    // operator>> parses just the leading string without a parse_error,
+    // which used to escape load() and crash later with type_error.
+    std::ofstream ofs(test_file, std::ios::trunc);
+    ofs << R"("user_foo": { "bypassedprotocol": null })";
+    ofs.close();
+
+    JsonSerializer s(test_file);
+    EXPECT_NO_THROW(EXPECT_FALSE(s.load()));
+    EXPECT_FALSE(std::filesystem::exists(test_file));
+    std::optional<std::string> protocol;
+    EXPECT_NO_THROW(
+        s.deserialize("user_foo/bypassedprotocol", protocol));
+    EXPECT_FALSE(protocol.has_value());
+}

@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -43,17 +44,25 @@ class JsonSerializer
     }
     std::optional<nlohmann::json> getLeafNode(const std::string_view keyPath)
     {
-        auto keys = keyPath | stringSplitter();
-        nlohmann::json current = jsonData;
-        for (auto key : keys)
+        try
         {
-            if (!current.contains(key))
+            auto keys = keyPath | stringSplitter();
+            nlohmann::json current = jsonData;
+            for (auto key : keys)
             {
-                return std::nullopt;
+                if (!current.is_object() || !current.contains(key))
+                {
+                    return std::nullopt;
+                }
+                current = current[key];
             }
-            current = current[key];
+            return current;
         }
-        return current;
+        catch (const nlohmann::json::exception& e)
+        {
+            lg2::error("JSON error in getLeafNode: {MSG}", "MSG", e.what());
+            return std::nullopt;
+        }
     }
     void serialize(const std::string& key, const std::string& value)
     {
@@ -62,17 +71,45 @@ class JsonSerializer
     template <typename T>
     void deserialize(const std::string& key, T& value)
     {
-        auto leaf = getLeafNode(key);
-        if (leaf)
+        try
         {
+            auto leaf = getLeafNode(key);
+            if (!leaf)
+            {
+                return;
+            }
+            if (leaf->is_null())
+            {
+                // JSON null is a valid "absent" value for optional-like
+                // outputs (e.g. bypassedprotocol); anything else keeps its
+                // current value. The surrounding document is left alone.
+                if constexpr (requires { value = std::nullopt; })
+                {
+                    value = std::nullopt;
+                }
+                return;
+            }
             value = *leaf;
+        }
+        catch (const nlohmann::json::exception& e)
+        {
+            lg2::error("JSON error in deserialize: {MSG} for key {KEY}", "MSG",
+                       e.what(), "KEY", key);
         }
     }
     void erase(std::string key)
     {
-        if (jsonData.contains(key))
+        try
         {
-            jsonData.erase(key);
+            if (jsonData.is_object() && jsonData.contains(key))
+            {
+                jsonData.erase(key);
+            }
+        }
+        catch (const nlohmann::json::exception& e)
+        {
+            lg2::error("JSON error in erase: {MSG} for key {KEY}", "MSG",
+                       e.what(), "KEY", key);
         }
     }
     bool store()
@@ -114,20 +151,29 @@ class JsonSerializer
             try
             {
                 file >> jsonData;
-                file.close();
-                return true;
             }
-            catch (const nlohmann::json::parse_error& e)
+            catch (const nlohmann::json::exception& e)
             {
-                lg2::error("JSON parsing error: {MSG} in file {FILENAME}",
-                           "MSG", e.what(), "FILENAME", mfaConfPath);
-                if (std::filesystem::exists(mfaConfPath))
-                {
-                    std::filesystem::remove(mfaConfPath);
-                }
+                lg2::error("JSON error: {MSG} in file {FILENAME}", "MSG",
+                           e.what(), "FILENAME", mfaConfPath);
                 file.close();
+                std::error_code ec;
+                std::filesystem::remove(mfaConfPath, ec);
+                jsonData = nlohmann::json::object();
                 return false;
             }
+            file.close();
+            if (!jsonData.is_object())
+            {
+                lg2::error(
+                    "JSON error: top-level value is not an object in file {FILENAME}",
+                    "FILENAME", mfaConfPath);
+                std::error_code ec;
+                std::filesystem::remove(mfaConfPath, ec);
+                jsonData = nlohmann::json::object();
+                return false;
+            }
+            return true;
         }
         else
         {
