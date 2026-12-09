@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "477be5d2_6336aea6",
+        "filename": "user_mgr.cpp",
+        "patchSetId": 17
+      },
+      "lineNbr": 996,
+      "author": {
+        "id": 1000163
+      },
+      "writtenOn": "2026-12-09T23:40:05Z",
+      "side": 1,
+      "message": "there is a race window between checking if the file exists and the ofstream creates it on open. It would be safer to use the c++23 std::ios::noreplace flag that allows for exclusive opening of the file.",
+      "revId": "8a5ed4abba889da0383f17ab7e68339a90ae4188",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "7c74c68b_451e4c0f",
+        "filename": "user_mgr.cpp",
+        "patchSetId": 17
+      },
+      "lineNbr": 1747,
+      "author": {
+        "id": 1000163
+      },
+      "writtenOn": "2026-12-09T23:40:05Z",
+      "side": 1,
+      "message": "this sequence could possibly do a lot of open/modify/write/close/rename of the same file. Might consider adding a mechanism to update multiple things at once? With map maybe?",
+      "revId": "8a5ed4abba889da0383f17ab7e68339a90ae4188",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
