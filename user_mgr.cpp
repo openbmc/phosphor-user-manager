@@ -1785,6 +1785,14 @@ void UserMgr::initializeCredentialBootstraping()
             enabled ? "true" : "false";
     }
 
+    // DSP0270: credential bootstrapping is enabled again after a reset of
+    // the service when EnableAfterReset is true.
+    if (enabledAfterReset && !enabled)
+    {
+        enabled = true;
+        updates[credentialBootstrappingEnabledProperty] = "true";
+    }
+
     if (getPamModuleConfValue(userManagerConf,
                               credentialBootstrappingRoleProperty, valueStr) ==
             success &&
