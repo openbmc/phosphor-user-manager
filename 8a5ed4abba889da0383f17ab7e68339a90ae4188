@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "e117eda6_9b1114f7",
+        "filename": "user_mgr.cpp",
+        "patchSetId": 17
+      },
+      "lineNbr": 996,
+      "author": {
+        "id": 1002977
+      },
+      "writtenOn": "2026-12-13T18:37:32Z",
+      "side": 1,
+      "message": "Done. The file is opened with `std::ios::noreplace`, so it is created only if it does not exist and an existing file is never truncated. `exists()` is checked only after a failed open, to tell an existing file apart from a real creation failure.",
+      "parentUuid": "477be5d2_6336aea6",
+      "revId": "8a5ed4abba889da0383f17ab7e68339a90ae4188",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "7c74c68b_451e4c0f",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-09T23:40:05Z",
       "side": 1,
       "message": "this sequence could possibly do a lot of open/modify/write/close/rename of the same file. Might consider adding a mechanism to update multiple things at once? With map maybe?",
+      "revId": "8a5ed4abba889da0383f17ab7e68339a90ae4188",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "bfde0785_f9b71bdd",
+        "filename": "user_mgr.cpp",
+        "patchSetId": 17
+      },
+      "lineNbr": 1747,
+      "author": {
+        "id": 1002977
+      },
+      "writtenOn": "2026-12-13T18:37:32Z",
+      "side": 1,
+      "message": "Done. Added `setPamModuleConfValues()`, which takes a map of names and values and updates them in one read/write/rename. Start-up now collects the missing values in a map and writes the file once. `setPamModuleConfValue()` is kept as a wrapper for single updates. Added unit tests.",
+      "parentUuid": "7c74c68b_451e4c0f",
       "revId": "8a5ed4abba889da0383f17ab7e68339a90ae4188",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
