@@ -2210,9 +2210,34 @@ TEST_F(TestUserMgr, UserPasswordExpiredSetTrueNoOpIfAlreadyExpired)
 
     auto& user = getUser(userName);
 
+    EXPECT_CALL(mockManager, userPasswordExpired(testing::StrEq(userName)))
+        .WillOnce(Return(true));
+    EXPECT_CALL(mockManager,
+                userPasswordExpired(testing::StrEq(userName), true))
+        .Times(0);
+
+    EXPECT_TRUE(user.userPasswordExpired(true));
+}
+
+TEST_F(TestUserMgr, UserPasswordExpiredSetTrueIgnoresStaleCachedValue)
+{
+    const std::string userName = getNextUserName();
+
+    createLocalUser(userName, {"redfish", "ssh"}, "priv-user", true);
+
+    auto& user = getUser(userName);
+
+    // Cached property still says expired, but the user has since changed the
+    // password, so the shadow entry is no longer expired.
     user.UsersIface::userPasswordExpired(true);
 
-    EXPECT_NO_THROW(user.userPasswordExpired(true));
+    EXPECT_CALL(mockManager, userPasswordExpired(testing::StrEq(userName)))
+        .WillOnce(Return(false));
+    EXPECT_CALL(mockManager,
+                userPasswordExpired(testing::StrEq(userName), true))
+        .Times(1);
+
+    EXPECT_TRUE(user.userPasswordExpired(true));
 }
 
 TEST_F(UserMgrInTest, UpdateGroupsAndPrivIpmiGroupAddedForcesPasswordExpiry)

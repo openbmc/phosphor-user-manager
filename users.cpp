@@ -194,7 +194,7 @@ bool Users::userPasswordExpired() const
 
 bool Users::userPasswordExpired(bool value)
 {
-    if (value && UsersIface::userPasswordExpired())
+    if (value && userPasswordExpired())
     {
         return true;
     }
