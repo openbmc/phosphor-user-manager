@@ -1,6 +1,75 @@
 {
   "comments": [
     {
+      "unresolved": true,
+      "key": {
+        "uuid": "732c855f_dfecc478",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 4
+      },
+      "lineNbr": 19,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "This doesn\u0027t hold (see the comment in utils.cpp). Please update it along with the URI fix.",
+      "range": {
+        "startLine": 18,
+        "startChar": 0,
+        "endLine": 19,
+        "endChar": 39
+      },
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "13a2a809_baaf8142",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 4
+      },
+      "lineNbr": 53,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "NUL bytes aren\u0027t allowed in D-Bus strings, so the NUL case only applies to the persisted config. Could the message say that?",
+      "range": {
+        "startLine": 50,
+        "startChar": 46,
+        "endLine": 53,
+        "endChar": 5
+      },
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "c9ffa100_c4f8666f",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 4
+      },
+      "lineNbr": 58,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "The message is quite long. Could this paragraph (openbmc 95463 is still open) and the ActiveDirectory/OpenLdap map analysis above be dropped?",
+      "range": {
+        "startLine": 55,
+        "startChar": 57,
+        "endLine": 58,
+        "endChar": 41
+      },
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": false,
       "key": {
         "uuid": "bbd5d785_76529d43",
@@ -37,6 +106,46 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": true,
+      "key": {
+        "uuid": "68830eb4_4dce56d4",
+        "filename": "phosphor-ldap-config/ldap_config.cpp",
+        "patchSetId": 4
+      },
+      "lineNbr": 245,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "Should ldapServerURI() be included in this check as well? deserialize() only logs a warning for an invalid URI and keeps it, so it can still reach this write unvalidated.",
+      "range": {
+        "startLine": 242,
+        "startChar": 4,
+        "endLine": 245,
+        "endChar": 49
+      },
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "6e1f2fea_a321fb24",
+        "filename": "phosphor-ldap-config/ldap_config.cpp",
+        "patchSetId": 4
+      },
+      "lineNbr": 251,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "restore() doesn\u0027t call writeConfig(), so on an upgraded device that already has a bad value stored, the old nslcd.conf is still used after boot. Would it make sense to check the loaded values in deserialize() and disable the config if one is unsafe? Fine to add it here, or a follow-up patch is also fine.",
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": false,
       "key": {
         "uuid": "177c0374_7fe02fe2",
@@ -51,6 +160,29 @@
       "side": 1,
       "message": "Trimmed this one and the one on isSafeConfigValue() (now in utils.cpp).",
       "parentUuid": "9ad5f8d9_8bb65c25",
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "ed8e1e64_a3f0eafa",
+        "filename": "phosphor-ldap-config/ldap_config.cpp",
+        "patchSetId": 4
+      },
+      "lineNbr": 546,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "nit:\nthis block is identical to the empty check just above it. Could they be merged into if (value.empty() || !isSafeConfigValue(value))? \nThe same applies in ldapBaseDN().",
+      "range": {
+        "startLine": 540,
+        "startChar": 7,
+        "endLine": 546,
+        "endChar": 9
+      },
       "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
@@ -87,6 +219,121 @@
       "side": 1,
       "message": "Same fix for groupNameAttribute().",
       "parentUuid": "de954337_037a2cca",
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "f500f540_ef3121de",
+        "filename": "phosphor-ldap-config/ldap_config_mgr.cpp",
+        "patchSetId": 4
+      },
+      "lineNbr": 86,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "nit:\nthe setters only suppress the value for ldapBindDNPassword, but this helper suppresses it for all five, so a bad BindDN or BaseDN rejected here can\u0027t be seen in the journal while the same value rejected by the setter can. Could only the password be suppressed here, to match the setters?",
+      "range": {
+        "startLine": 86,
+        "startChar": 7,
+        "endLine": 86,
+        "endChar": 71
+      },
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "e451feae_77165223",
+        "filename": "phosphor-ldap-config/utils.cpp",
+        "patchSetId": 4
+      },
+      "lineNbr": 70,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "ldapServerURI isn\u0027t covered by this change. ldap_url_parse() accepts a raw newline or whitespace after the host, e.g. ldap://127.0.0.1/\\nuri ldap://10.9.9.9 and ldap://127.0.0.1/ ldap://10.9.9.9 both pass isValidLDAPURI(). nslcd\u0027s uri directive splits on whitespace, so the second one adds an extra server even without a newline.\nnslcd also reads each uri token into a 256-byte buffer and treats the rest of a longer token as the next URI, so a URI over 255 characters can do the same.\nCould isValidLDAPURI() also reject whitespace and control characters, and limit the URI to 255 characters?",
+      "range": {
+        "startLine": 70,
+        "startChar": 5,
+        "endLine": 70,
+        "endChar": 22
+      },
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "e8d1be53_ae60eaf8",
+        "filename": "phosphor-ldap-config/utils.cpp",
+        "patchSetId": 4
+      },
+      "lineNbr": 74,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "nslcd\u0027s cfg_read() reads each line into a 4096-byte buffer and calls exit(EXIT_FAILURE) on \"line too long\" instead of skipping the line. D-Bus strings can be much longer, so a long BindDN, BaseDN, password or attribute would pass this check and the setter, and then stop nslcd from starting.\nCould a length limit (e.g. 1024) be added here, so the setters, createConfig() and writeConfig() all get it?",
+      "range": {
+        "startLine": 74,
+        "startChar": 3,
+        "endLine": 74,
+        "endChar": 57
+      },
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "71249a41_c720f188",
+        "filename": "test/ldap_config_test.cpp",
+        "patchSetId": 4
+      },
+      "lineNbr": 378,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "nit: testUnsafeValuesRejectedBySetters already covers \\n, \\r and NUL for all five setters, and two of these cases test ldapBaseDN inside the BindDN test. Could this block be dropped? If the intent is to check that a rejected value isn\u0027t persisted across restore(), maybe a restore() check could be added to testUnsafeValuesRejectedBySetters instead.",
+      "range": {
+        "startLine": 375,
+        "startChar": 4,
+        "endLine": 378,
+        "endChar": 35
+      },
+      "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "ced5792c_ffdb79cc",
+        "filename": "test/ldap_config_test.cpp",
+        "patchSetId": 4
+      },
+      "lineNbr": 479,
+      "author": {
+        "id": 1002630
+      },
+      "writtenOn": "2026-12-16T10:21:09Z",
+      "side": 1,
+      "message": "Once isValidLDAPURI() rejects whitespace and control characters, could URI cases be added here and in testCreateRejectsUnsafeValues, e.g. ldap://127.0.0.1/\\nuri ldap://10.9.9.9 and ldap://127.0.0.1/ ldap://10.9.9.9, plus matching cases in URIValidation in utils_test.cpp? A numeric host would keep these independent of DNS.",
+      "range": {
+        "startLine": 477,
+        "startChar": 0,
+        "endLine": 479,
+        "endChar": 57
+      },
       "revId": "0fe11be682ae60b63ebed3e20a8880dafa600156",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
