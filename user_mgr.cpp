@@ -756,6 +756,9 @@ void UserMgr::renameUser(std::string userName, std::string newUserName)
     throwForUserDoesNotExist(userName);
     throwForUserExists(newUserName);
     throwForUserNameConstraints(newUserName, usersList[userName]->userGroups());
+    // usermod removes the old name from /etc/shadow, so read the enabled
+    // state before renaming
+    bool isEnabled = usersList[userName]->userEnabled();
     try
     {
         executeUserRename(userName.c_str(), newUserName.c_str());
@@ -779,7 +782,6 @@ void UserMgr::renameUser(std::string userName, std::string newUserName)
     const auto& user = usersList[userName];
     std::string priv = user.get()->userPrivilege();
     std::vector<std::string> groupNames = user.get()->userGroups();
-    bool isEnabled = user.get()->userEnabled();
     uint64_t passwordExpiration = user.get()->passwordExpiration();
     sdbusplus::object_path tempObjPath(usersObjPath);
     tempObjPath /= newUserName;

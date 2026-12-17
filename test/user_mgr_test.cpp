@@ -1326,6 +1326,29 @@ TEST_F(UserMgrInTest, RenameUserOnSuccess)
     EXPECT_NO_THROW(UserMgr::deleteUser(newUsername));
 }
 
+TEST_F(UserMgrInTest, RenameUserReadsEnabledStateBeforeRename)
+{
+    setGroupsMgr({"redfish", "ssh", "hostconsole", "ipmi"});
+    std::string username = "user001";
+    EXPECT_NO_THROW(
+        UserMgr::createUser(username, {"redfish", "ssh"}, "priv-user", true));
+    std::string newUsername = "user002";
+
+    // usermod removes the old name from /etc/shadow, so the enabled state
+    // must be read with the old name before the rename
+    {
+        testing::InSequence seq;
+        EXPECT_CALL(*this, isUserEnabled(username)).WillOnce(Return(true));
+        EXPECT_CALL(*this, executeUserRename(testing::StrEq(username),
+                                             testing::StrEq(newUsername)))
+            .Times(1);
+    }
+
+    EXPECT_NO_THROW(UserMgr::renameUser(username, newUsername));
+
+    EXPECT_NO_THROW(UserMgr::deleteUser(newUsername));
+}
+
 TEST_F(UserMgrInTest, RenameUserThrowsInternalFailureIfExecuteUserModifyFails)
 {
     setGroupsMgr({"redfish", "ssh", "hostconsole", "ipmi"});
